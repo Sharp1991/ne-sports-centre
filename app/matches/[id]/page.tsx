@@ -620,24 +620,43 @@ export default async function MatchCentrePage({
                 </div>
 
                 <div>
-                  {(stats || []).map((stat) => (
-                    <div
-                      key={stat.id}
-                      className="grid grid-cols-[1fr_120px_1fr] items-center border-t border-slate-100 px-4 py-3"
-                    >
-                      <div className="text-left text-sm font-black text-slate-800">
-                        {stat.home_value ?? "—"}
-                      </div>
+                  {(stats || []).map((stat) => {
+                    const home = Math.max(0, Number(stat.home_value) || 0);
+                    const away = Math.max(0, Number(stat.away_value) || 0);
+                    const total = home + away;
+                    const homeWidth = total > 0 ? (home / total) * 100 : 50;
+                    const awayWidth = total > 0 ? (away / total) * 100 : 50;
 
-                      <div className="text-center text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        {formatStatName(stat.stat_name)}
-                      </div>
+                    return (
+                      <div
+                        key={stat.id}
+                        className="grid grid-cols-[1fr_120px_1fr] items-center border-t border-slate-100 px-4 py-3"
+                      >
+                        <div className="text-left text-sm font-black text-slate-800">
+                          {stat.home_value ?? "—"}
+                        </div>
 
-                      <div className="text-right text-sm font-black text-slate-800">
-                        {stat.away_value ?? "—"}
+                        <div className="text-center text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                          {formatStatName(stat.stat_name)}
+                        </div>
+
+                        <div className="text-right text-sm font-black text-slate-800">
+                          {stat.away_value ?? "—"}
+                        </div>
+
+                        <div className="col-span-3 mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full bg-sky-500"
+                            style={{ width: `${homeWidth}%` }}
+                          />
+                          <div
+                            className="h-full bg-amber-500"
+                            style={{ width: `${awayWidth}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </section>
