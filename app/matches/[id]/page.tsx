@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import Header from "@/components/Header";
 import { supabase } from "@/lib/supabase";
@@ -6,7 +7,41 @@ import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import BreadcrumbJsonLd from "@/components/seo/BreadcrumbJsonLd";
 
 export const dynamic = "force-dynamic";
+
 export const revalidate = 0;
+
+const getMatch = cache(async (id: string) => {
+  return supabase
+    .from("matches")
+    .select(`
+      id,
+      competition,
+      season,
+      matchday,
+      date,
+      venue,
+      home_team_id,
+      away_team_id,
+      home_score,
+      away_score,
+      status,
+      time,
+      home_team:teams!matches_home_team_id_fkey (
+        id,
+        name,
+        short_name,
+        crest_url
+      ),
+      away_team:teams!matches_away_team_id_fkey (
+        id,
+        name,
+        short_name,
+        crest_url
+      )
+    `)
+    .eq("id", id)
+    .maybeSingle();
+});
 
 const statLabels: Record<string, string> = {
   possession: "Possession",
@@ -91,24 +126,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
 
-  const { data: match } = await supabase
-    .from("matches")
-    .select(`
-      competition,
-      season,
-      home_score,
-      away_score,
-      home_team:teams!matches_home_team_id_fkey (
-        name,
-        short_name
-      ),
-      away_team:teams!matches_away_team_id_fkey (
-        name,
-        short_name
-      )
-    `)
-    .eq("id", id)
-    .maybeSingle();
+  const { data: match } = await getMatch(id);
 
   if (!match) {
     return {};
@@ -150,36 +168,7 @@ export default async function MatchCentrePage({
 }) {
   const { id } = await params;
 
-  const { data: match, error: matchError } = await supabase
-    .from("matches")
-    .select(`
-      id,
-      competition,
-      season,
-      matchday,
-      date,
-      venue,
-      home_team_id,
-      away_team_id,
-      home_score,
-      away_score,
-      status,
-      time,
-      home_team:teams!matches_home_team_id_fkey (
-        id,
-        name,
-        short_name,
-        crest_url
-      ),
-      away_team:teams!matches_away_team_id_fkey (
-        id,
-        name,
-        short_name,
-        crest_url
-      )
-    `)
-    .eq("id", id)
-    .maybeSingle();
+  const { data: match, error: matchError } = await getMatch(id);
 
   if (matchError || !match) {
     return (
@@ -231,25 +220,7 @@ export default async function MatchCentrePage({
       .order("id", { ascending: true }),
   ]);
 
-  const teamIds = [
-    match.home_team_id,
-    match.away_team_id,
-    ...(lineups || []).map((item) => item.team_id),
-    ...(events || []).map((item) => item.team_id),
-  ].filter(Boolean);
 
-  const uniqueTeamIds = [...new Set(teamIds)];
-
-  const { data: lineupTeams } = uniqueTeamIds.length
-    ? await supabase
-        .from("teams")
-        .select("id, name, short_name, crest_url")
-        .in("id", uniqueTeamIds)
-    : { data: [] };
-
-  const teamMap = new Map(
-    (lineupTeams || []).map((team) => [team.id, team])
-  );
 
   const homeTeam = Array.isArray(match.home_team)
     ? match.home_team[0]
@@ -581,13 +552,11 @@ export default async function MatchCentrePage({
               <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 <Lineup
                   team={homeTeam}
-                  fallbackTeam={teamMap.get(match.home_team_id)}
                   players={homeLineup}
                 />
 
                 <Lineup
                   team={awayTeam}
-                  fallbackTeam={teamMap.get(match.away_team_id)}
                   players={awayLineup}
                 />
               </div>
@@ -741,14 +710,12 @@ function MatchTeam({
 
 function Lineup({
   team,
-  fallbackTeam,
   players,
 }: {
   team: any;
-  fallbackTeam: any;
   players: any[];
 }) {
-  const teamData = team || fallbackTeam;
+  const teamData = team;
 
   const starters = players.filter(
     (player) => player.is_starting
