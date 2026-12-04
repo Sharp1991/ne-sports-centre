@@ -303,10 +303,16 @@ export default async function StandingsPage({
     competition.trim().toLowerCase() === "ssa champion cup" &&
     season.trim() === "2026";
 
-  const phaseNames = ["bottom league", "semi-final", "final"];
+  const isSsaSecondDivision2026 =
+    competition.trim().toLowerCase() === "ssa second division" &&
+    season.trim() === "2026";
+
+  const phaseNames = ["bottom league", "semi-final", "final", "playoff"];
   const leagueGroups =
-    isSsaFirstDivision || isSsaChampionCup2026
-      ? groups.filter((group) => !phaseNames.includes(group.trim().toLowerCase()))
+    isSsaFirstDivision || isSsaChampionCup2026 || isSsaSecondDivision2026
+      ? groups.filter((group) =>
+          !phaseNames.includes(group.trim().toLowerCase())
+        )
       : groups;
   const isGrouped = leagueGroups.length > 0;
 
@@ -517,6 +523,30 @@ export default async function StandingsPage({
           String(match.group_name || "").trim().toLowerCase() === "final"
       ) || null
     : null;
+
+  const secondDivisionPlayoffMatches = isSsaSecondDivision2026
+    ? allMatches.filter(
+        (match) =>
+          String(match.group_name || "").trim().toLowerCase() === "playoff"
+      )
+    : [];
+
+  const secondDivisionQuarterfinals = secondDivisionPlayoffMatches
+    .filter((match) =>
+      /quarter[ -]?final/i.test(String(match.matchday || ""))
+    )
+    .sort((a, b) => a.id - b.id);
+
+  const secondDivisionSemifinals = secondDivisionPlayoffMatches
+    .filter((match) =>
+      /semi[ -]?final/i.test(String(match.matchday || ""))
+    )
+    .sort((a, b) => a.id - b.id);
+
+  const secondDivisionFinal =
+    secondDivisionPlayoffMatches.find(
+      (match) => /^final$/i.test(String(match.matchday || "").trim())
+    ) || null;
 
   const finalMatch = promotionMatches.find(
     (match) =>
@@ -917,6 +947,122 @@ export default async function StandingsPage({
           </div>
         </section>
 
+        {isSsaSecondDivision2026 && (
+          <section className="mx-auto max-w-7xl px-5 pb-12">
+            <div className="rounded-3xl border border-sky-100 bg-white p-5 shadow-sm sm:p-8">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-sky-600">
+                SSA Second Division 2026
+              </p>
+              <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+                Knockout Play-offs
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                Teams advance through the quarter-finals and semi-finals to the final.
+              </p>
+
+              <div className="mt-6 grid gap-8 lg:grid-cols-3">
+                <div>
+                  <h3 className="mb-4 text-lg font-black text-slate-900">Quarter-finals</h3>
+                  <div className="space-y-4">
+                    {secondDivisionQuarterfinals.map((match, index) => (
+                      <div key={match.id} className="rounded-2xl border border-sky-100 bg-sky-50/40 p-4">
+                        <p className="mb-3 text-xs font-black uppercase tracking-wider text-sky-600">
+                          Quarter-final {index + 1}
+                        </p>
+                        <div className="flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
+                          <div className="min-w-0 flex-1">
+                            <PromotionTeamCell teamId={match.home_team_id} fallback="TBD" />
+                          </div>
+                          <span className="shrink-0 font-black text-sky-700">
+                            {match.home_score !== null && match.away_score !== null
+                              ? `${match.home_score} – ${match.away_score}`
+                              : "VS"}
+                          </span>
+                          <div className="min-w-0 flex-1 text-right">
+                            <PromotionTeamCell teamId={match.away_team_id} fallback="TBD" />
+                          </div>
+                        </div>
+                        <p className="mt-3 text-center text-xs font-bold text-slate-500">
+                          {match.status || "Scheduled"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="mb-4 text-lg font-black text-slate-900">Semi-finals</h3>
+                  <div className="space-y-4">
+                    {secondDivisionSemifinals.map((match, index) => (
+                      <div key={match.id} className="rounded-2xl border border-sky-100 bg-sky-50/40 p-4">
+                        <p className="mb-3 text-xs font-black uppercase tracking-wider text-sky-600">
+                          Semi-final {index + 1}
+                        </p>
+                        <div className="flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
+                          <div className="min-w-0 flex-1">
+                            <PromotionTeamCell teamId={match.home_team_id} fallback="TBD" />
+                          </div>
+                          <span className="shrink-0 font-black text-sky-700">
+                            {match.home_score !== null && match.away_score !== null
+                              ? `${match.home_score} – ${match.away_score}`
+                              : "VS"}
+                          </span>
+                          <div className="min-w-0 flex-1 text-right">
+                            <PromotionTeamCell teamId={match.away_team_id} fallback="TBD" />
+                          </div>
+                        </div>
+                        <p className="mt-3 text-center text-xs font-bold text-slate-500">
+                          {match.status || "Scheduled"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="mb-4 text-lg font-black text-slate-900">Final</h3>
+                  {secondDivisionFinal ? (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+                      <div className="flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
+                        <div className="min-w-0 flex-1">
+                          <PromotionTeamCell teamId={secondDivisionFinal.home_team_id} fallback="TBD" />
+                        </div>
+                        <span className="shrink-0 font-black text-amber-700">
+                          {secondDivisionFinal.home_score !== null && secondDivisionFinal.away_score !== null
+                            ? `${secondDivisionFinal.home_score} – ${secondDivisionFinal.away_score}`
+                            : "VS"}
+                        </span>
+                        <div className="min-w-0 flex-1 text-right">
+                          <PromotionTeamCell teamId={secondDivisionFinal.away_team_id} fallback="TBD" />
+                        </div>
+                      </div>
+                      <p className="mt-3 text-center text-xs font-bold text-slate-500">
+                        {secondDivisionFinal.status || "Scheduled"}
+                      </p>
+                      {secondDivisionFinal.status === "finished" &&
+                        secondDivisionFinal.home_score !== null &&
+                        secondDivisionFinal.away_score !== null &&
+                        secondDivisionFinal.home_score !== secondDivisionFinal.away_score && (
+                          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-100 p-3 text-center">
+                            <p className="text-xs font-black uppercase tracking-wider text-amber-800">Champions</p>
+                            <p className="mt-1 text-lg font-black text-slate-900">
+                              {secondDivisionFinal.home_score > secondDivisionFinal.away_score
+                                ? teamsById.get(secondDivisionFinal.home_team_id!)?.name
+                                : teamsById.get(secondDivisionFinal.away_team_id!)?.name}
+                            </p>
+                          </div>
+                        )}
+                    </div>
+                  ) : (
+                    <p className="rounded-2xl border border-sky-100 bg-sky-50/40 p-4 text-sm text-slate-500">
+                      Final fixture not available.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {isSsaChampionCup2026 && championCupSemiFinals.length > 0 && (
           <section className="mx-auto max-w-7xl px-5 pb-12">
