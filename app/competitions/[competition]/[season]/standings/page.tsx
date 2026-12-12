@@ -42,18 +42,37 @@ export default async function StandingsPage({
     .eq("competition", competition)
     .eq("season", season);
 
-  const { data: teams } = await supabase
-    .from("teams")
-    .select("id, name, short_name, crest_url");
-
   const allMatches = (matches || []) as Match[];
-  const allTeams = (teams || []) as Team[];
 
-  // SSA Super Cup 2026 is a knockout tournament, not a league.
-  // This isolated branch leaves every other competition unchanged.
+  // SSA Super Cup 2026 needs fallback teams for its knockout bracket.
   const isSsaSuperCup2026 =
     competition.trim().toLowerCase() === "ssa super cup" &&
     season.trim() === "2026";
+
+  const teamIds = [
+    ...new Set(
+      allMatches
+        .flatMap((match) => [match.home_team_id, match.away_team_id])
+        .filter((id): id is number => id !== null)
+    ),
+  ];
+
+  let allTeams: Team[] = [];
+
+  if (isSsaSuperCup2026) {
+    const { data: teams } = await supabase
+      .from("teams")
+      .select("id, name, short_name, crest_url");
+
+    allTeams = (teams || []) as Team[];
+  } else if (teamIds.length > 0) {
+    const { data: teams } = await supabase
+      .from("teams")
+      .select("id, name, short_name, crest_url")
+      .in("id", teamIds);
+
+    allTeams = (teams || []) as Team[];
+  }
 
   if (isSsaSuperCup2026) {
     const cupMatches = [...allMatches].sort((a, b) => a.id - b.id);

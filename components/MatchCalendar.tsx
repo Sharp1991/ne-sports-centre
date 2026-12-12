@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -78,14 +78,13 @@ function Crest({ team }: { team: Team | null }) {
   );
 }
 
-function Countdown({ match }: { match: Match }) {
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(timer);
-  }, []);
-
+function Countdown({
+  match,
+  now,
+}: {
+  match: Match;
+  now: Date;
+}) {
   const target = getMatchDate(match);
   const diff = target.getTime() - now.getTime();
 
@@ -122,9 +121,11 @@ function Countdown({ match }: { match: Match }) {
 function MatchCard({
   match,
   upcoming,
+  now,
 }: {
   match: Match;
   upcoming: boolean;
+  now: Date;
 }) {
   const finished =
     match.home_score !== null &&
@@ -158,7 +159,7 @@ function MatchCard({
           </p>
 
           {upcoming ? (
-            <Countdown match={match} />
+            <Countdown match={match} now={now} />
           ) : (
             <p className="mt-1 text-[10px] font-black uppercase tracking-wider text-sky-600">
               View match →
@@ -206,51 +207,66 @@ function DateGroup({
   );
 }
 
+function groupByDate(items: Match[]) {
+  const groups: { date: string; matches: Match[] }[] = [];
+
+  items.forEach((match) => {
+    const last = groups[groups.length - 1];
+
+    if (last?.date === match.date) {
+      last.matches.push(match);
+    } else {
+      groups.push({
+        date: match.date,
+        matches: [match],
+      });
+    }
+  });
+
+  return groups;
+}
+
 export default function MatchCalendar({
   matches,
 }: {
   matches: Match[];
 }) {
-  const now = new Date();
-
-  const upcomingMatches = matches
-    .filter((match) => getMatchDate(match).getTime() > now.getTime())
-    .sort(
-      (a, b) =>
-        getMatchDate(a).getTime() - getMatchDate(b).getTime()
-    );
-
-  const finishedMatches = matches
-    .filter((match) => getMatchDate(match).getTime() <= now.getTime())
-    .sort(
-      (a, b) =>
-        getMatchDate(b).getTime() - getMatchDate(a).getTime()
-    );
-
   const [upcomingOpen, setUpcomingOpen] = useState(false);
   const [finishedOpen, setFinishedOpen] = useState(false);
+  const [now, setNow] = useState(() => new Date());
 
-  function groupByDate(items: Match[]) {
-    const groups: { date: string; matches: Match[] }[] = [];
+  useEffect(() => {
+    if (!upcomingOpen && !finishedOpen) return;
 
-    items.forEach((match) => {
-      const last = groups[groups.length - 1];
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, [upcomingOpen, finishedOpen]);
 
-      if (last?.date === match.date) {
-        last.matches.push(match);
-      } else {
-        groups.push({
-          date: match.date,
-          matches: [match],
-        });
-      }
-    });
+  const upcomingGroups = useMemo(() => {
+    if (!upcomingOpen) return [];
 
-    return groups;
-  }
+    const upcomingMatches = matches
+      .filter((match) => getMatchDate(match).getTime() > now.getTime())
+      .sort(
+        (a, b) =>
+          getMatchDate(a).getTime() - getMatchDate(b).getTime()
+      );
 
-  const upcomingGroups = groupByDate(upcomingMatches);
-  const finishedGroups = groupByDate(finishedMatches);
+    return groupByDate(upcomingMatches);
+  }, [matches, now, upcomingOpen]);
+
+  const finishedGroups = useMemo(() => {
+    if (!finishedOpen) return [];
+
+    const finishedMatches = matches
+      .filter((match) => getMatchDate(match).getTime() <= now.getTime())
+      .sort(
+        (a, b) =>
+          getMatchDate(b).getTime() - getMatchDate(a).getTime()
+      );
+
+    return groupByDate(finishedMatches);
+  }, [matches, now, finishedOpen]);
 
   if (matches.length === 0) {
     return (
@@ -296,6 +312,7 @@ export default function MatchCalendar({
                       key={match.id}
                       match={match}
                       upcoming
+                      now={now}
                     />
                   ))}
                 </DateGroup>
@@ -341,6 +358,7 @@ export default function MatchCalendar({
                       key={match.id}
                       match={match}
                       upcoming={false}
+                      now={now}
                     />
                   ))}
                 </DateGroup>

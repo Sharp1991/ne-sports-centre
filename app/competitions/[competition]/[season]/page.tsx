@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import BreadcrumbJsonLd from "@/components/seo/BreadcrumbJsonLd";
 
@@ -39,16 +38,6 @@ export default async function SeasonPage({
 
   const competition = decodeURIComponent(encodedCompetition);
   const season = decodeURIComponent(encodedSeason);
-
-  const { data: matches } = await supabase
-    .from("matches")
-    .select("id, home_team_id, away_team_id")
-    .eq("competition", competition)
-    .eq("season", season);
-
-  const allMatches = (matches || []) as any[];
-
-  const matchCount = allMatches.length;
 
   const sections = [
     {

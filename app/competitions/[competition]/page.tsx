@@ -47,11 +47,16 @@ export default async function CompetitionPage({
 
   const allMatches = (matches || []) as any[];
 
-  const seasons = [...new Set(
-    allMatches
+  const seasons = [...new Set([
+    ...allMatches
       .map((match) => match.season)
-      .filter(Boolean)
-  )];
+      .filter(Boolean),
+    ...(editions || [])
+      .map((edition) => edition.season)
+      .filter(Boolean),
+  ])].sort((a, b) => String(b).localeCompare(String(a), undefined, {
+    numeric: true,
+  }));
 
   const allEditions = editions || [];
 

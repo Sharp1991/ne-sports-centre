@@ -4,41 +4,21 @@ import { supabase } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 
 export default async function CompetitionsPage() {
-  const { data: matches } = await supabase
-    .from("matches")
-    .select("competition, season, status")
-    .order("date", { ascending: false });
+  const [{ data: matches }, { data: editions }] = await Promise.all([
+    supabase
+      .from("matches")
+      .select("competition"),
 
-  const competitionMap = new Map<
-    string,
-    {
-      competition: string;
-      seasons: Set<string>;
-      matches: number;
-    }
-  >();
+    supabase
+      .from("competition_editions")
+      .select("competition"),
+  ]);
 
-  for (const match of matches || []) {
-    if (!match.competition) continue;
+  const competitions = [...new Set([
+    ...(matches || []).map((item) => item.competition),
+    ...(editions || []).map((item) => item.competition),
+  ].filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
-    if (!competitionMap.has(match.competition)) {
-      competitionMap.set(match.competition, {
-        competition: match.competition,
-        seasons: new Set(),
-        matches: 0,
-      });
-    }
-
-    const item = competitionMap.get(match.competition)!;
-
-    if (match.season) {
-      item.seasons.add(match.season);
-    }
-
-    item.matches++;
-  }
-
-  const competitions = [...competitionMap.values()];
 
   return (
     <>
@@ -65,11 +45,11 @@ export default async function CompetitionsPage() {
         <section className="mx-auto max-w-7xl px-5 py-10">
           {competitions.length > 0 ? (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {competitions.map((item) => (
+              {competitions.map((competition) => (
                 <a
-                  key={item.competition}
+                  key={competition}
                   href={`/competitions/${encodeURIComponent(
-                    item.competition
+                    competition
                   )}`}
                   className="group rounded-2xl border border-sky-100 bg-white p-6 transition hover:-translate-y-1 hover:border-sky-300 hover:shadow-md"
                 >
@@ -78,13 +58,8 @@ export default async function CompetitionsPage() {
                   </p>
 
                   <h2 className="mt-2 text-2xl font-black leading-tight text-slate-900 group-hover:text-sky-700">
-                    {item.competition}
+                    {competition}
                   </h2>
-
-                  <p className="mt-5 text-xs font-bold text-slate-400">
-                    {item.matches}{" "}
-                    {item.matches === 1 ? "match" : "matches"}
-                  </p>
 
                   <p className="mt-5 text-xs font-black uppercase tracking-wider text-sky-600">
                     View competition →
