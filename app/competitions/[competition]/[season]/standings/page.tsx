@@ -337,6 +337,10 @@ export default async function StandingsPage({
     ),
   ];
 
+  const isSpl2023 =
+    competition.trim().toLowerCase() === "shillong premier league" &&
+    season.trim() === "2023";
+
   const isSsaFirstDivision =
     competition.trim().toLowerCase() === "ssa first division";
 
@@ -350,12 +354,21 @@ export default async function StandingsPage({
 
   const phaseNames = ["bottom league", "semi-final", "final", "playoff"];
   const leagueGroups =
-    isSsaFirstDivision || isSsaChampionCup2026 || isSsaSecondDivision2026
+    isSpl2023 || isSsaFirstDivision || isSsaChampionCup2026 || isSsaSecondDivision2026
       ? groups.filter((group) =>
           !phaseNames.includes(group.trim().toLowerCase())
         )
       : groups;
   const isGrouped = leagueGroups.length > 0;
+
+  const spl2023LeagueMatches = isSpl2023
+    ? allMatches.filter(
+        (match) =>
+          !/^(semifinal|semi-final|final)\b/i.test(
+            String(match.matchday || "").trim()
+          )
+      )
+    : allMatches;
 
   function calculateTable(groupMatches: Match[]) {
     const finishedMatches = groupMatches.filter(
@@ -502,16 +515,18 @@ export default async function StandingsPage({
     return table;
   }
 
-  const regularStandingsTables = isGrouped
-    ? leagueGroups.map((group) => ({
-        group,
-        table: calculateTable(
-          allMatches.filter(
-            (match) => match.group_name?.trim() === group
-          )
-        ),
-      }))
-    : [{ group: null, table: calculateTable(allMatches) }];
+  const regularStandingsTables = isSpl2023
+    ? [{ group: null, table: calculateTable(spl2023LeagueMatches) }]
+    : isGrouped
+      ? leagueGroups.map((group) => ({
+          group,
+          table: calculateTable(
+            allMatches.filter(
+              (match) => match.group_name?.trim() === group
+            )
+          ),
+        }))
+      : [{ group: null, table: calculateTable(allMatches) }];
 
   const bottomLeagueMatches = isSsaFirstDivision
     ? allMatches.filter(
@@ -587,6 +602,27 @@ export default async function StandingsPage({
   const secondDivisionFinal =
     secondDivisionPlayoffMatches.find(
       (match) => /^final$/i.test(String(match.matchday || "").trim())
+    ) || null;
+
+  const spl2023PlayoffMatches = isSpl2023
+    ? allMatches.filter((match) =>
+        /^semi-?final\s*[12]$|^final$/i.test(
+          String(match.matchday || "").trim()
+        )
+      )
+    : [];
+
+  const spl2023SemiFinals = spl2023PlayoffMatches
+    .filter((match) =>
+      /^semi-?final\s*[12]$/i.test(String(match.matchday || "").trim())
+    )
+    .sort((a, b) =>
+      String(a.matchday).localeCompare(String(b.matchday))
+    );
+
+  const spl2023Final =
+    spl2023PlayoffMatches.find((match) =>
+      /^final$/i.test(String(match.matchday || "").trim())
     ) || null;
 
   const finalMatch = promotionMatches.find(
@@ -1269,6 +1305,84 @@ export default async function StandingsPage({
                 </table>
               </div>
 
+            </div>
+          </section>
+        )}
+
+        {isSpl2023 && spl2023PlayoffMatches.length > 0 && (
+          <section className="mx-auto max-w-7xl px-5 pb-12">
+            <div className="rounded-3xl border border-sky-100 bg-white p-5 shadow-sm sm:p-8">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-sky-600">
+                Shillong Premier League 2023
+              </p>
+              <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+                Knockout Play-offs
+              </h2>
+
+              <div className="mt-6 grid gap-4 md:grid-cols-2">
+                {spl2023SemiFinals.map((match, index) => (
+                  <div key={match.id} className="rounded-2xl border border-sky-100 bg-sky-50/50 p-5">
+                    <p className="mb-4 text-xs font-black uppercase tracking-wider text-sky-600">
+                      Semi-final {index + 1}
+                    </p>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1 font-bold text-slate-900">
+                        <PromotionTeamCell teamId={match.home_team_id} fallback="TBD" />
+                      </div>
+                      <span className="shrink-0 text-lg font-black text-sky-700">
+                        {match.home_score !== null && match.away_score !== null
+                          ? `${match.home_score} – ${match.away_score}`
+                          : "VS"}
+                      </span>
+                      <div className="min-w-0 flex-1 text-right font-bold text-slate-900">
+                        <PromotionTeamCell teamId={match.away_team_id} fallback="TBD" />
+                      </div>
+                    </div>
+                    <p className="mt-4 text-center text-xs font-bold text-slate-500">
+                      {promotionMatchStatus(match)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {spl2023Final && (
+                <div className="mx-auto mt-6 max-w-2xl rounded-2xl border border-amber-200 bg-amber-50/40 p-5">
+                  <p className="mb-4 text-center text-xs font-black uppercase tracking-wider text-amber-700">
+                    Final
+                  </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 font-bold text-slate-900">
+                      <PromotionTeamCell teamId={spl2023Final.home_team_id} fallback="TBD" />
+                    </div>
+                    <span className="shrink-0 text-xl font-black text-amber-700">
+                      {spl2023Final.home_score !== null && spl2023Final.away_score !== null
+                        ? `${spl2023Final.home_score} – ${spl2023Final.away_score}`
+                        : "VS"}
+                    </span>
+                    <div className="min-w-0 flex-1 text-right font-bold text-slate-900">
+                      <PromotionTeamCell teamId={spl2023Final.away_team_id} fallback="TBD" />
+                    </div>
+                  </div>
+                  <p className="mt-4 text-center text-xs font-bold text-slate-500">
+                    {promotionMatchStatus(spl2023Final)}
+                  </p>
+                  {spl2023Final.status === "finished" &&
+                    spl2023Final.home_score !== null &&
+                    spl2023Final.away_score !== null &&
+                    spl2023Final.home_score !== spl2023Final.away_score && (
+                      <div className="mt-4 rounded-xl border border-amber-200 bg-amber-100 p-3 text-center">
+                        <p className="text-xs font-black uppercase tracking-wider text-amber-800">
+                          Champions
+                        </p>
+                        <p className="mt-1 text-lg font-black text-slate-900">
+                          {spl2023Final.home_score > spl2023Final.away_score
+                            ? teamsById.get(spl2023Final.home_team_id!)?.name
+                            : teamsById.get(spl2023Final.away_team_id!)?.name}
+                        </p>
+                      </div>
+                    )}
+                </div>
+              )}
             </div>
           </section>
         )}
