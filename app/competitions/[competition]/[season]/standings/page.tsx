@@ -44,10 +44,15 @@ export default async function StandingsPage({
 
   const allMatches = (matches || []) as Match[];
 
-  // SSA Super Cup 2026 needs fallback teams for its knockout bracket.
+  const isSsaSuperCup2025 =
+    competition.trim().toLowerCase() === "ssa super cup" &&
+    season.trim() === "2025";
+
   const isSsaSuperCup2026 =
     competition.trim().toLowerCase() === "ssa super cup" &&
     season.trim() === "2026";
+
+  const isSsaSuperCup = isSsaSuperCup2025 || isSsaSuperCup2026;
 
   const teamIds = [
     ...new Set(
@@ -59,7 +64,7 @@ export default async function StandingsPage({
 
   let allTeams: Team[] = [];
 
-  if (isSsaSuperCup2026) {
+  if (isSsaSuperCup) {
     const { data: teams } = await supabase
       .from("teams")
       .select("id, name, short_name, crest_url");
@@ -74,7 +79,7 @@ export default async function StandingsPage({
     allTeams = (teams || []) as Team[];
   }
 
-  if (isSsaSuperCup2026) {
+  if (isSsaSuperCup) {
     const cupMatches = [...allMatches].sort((a, b) => a.id - b.id);
     const teamById = new Map(allTeams.map((team) => [team.id, team]));
 
@@ -102,10 +107,10 @@ export default async function StandingsPage({
       return found || cupMatches[fallbackIndex] || null;
     };
 
-    const playOff1 = findStage("po1", 0);
-    const playOff2 = findStage("po2", 1);
-    const semi1 = findStage("sf1", 2);
-    const semi2 = findStage("sf2", 3);
+    const playOff1 = isSsaSuperCup2025 ? cupMatches[0] || null : findStage("po1", 0);
+    const playOff2 = isSsaSuperCup2025 ? cupMatches[1] || null : findStage("po2", 1);
+    const semi1 = isSsaSuperCup2025 ? cupMatches[2] || null : findStage("sf1", 2);
+    const semi2 = isSsaSuperCup2025 ? cupMatches[3] || null : findStage("sf2", 3);
     const finalMatch = findStage("final", 4);
 
     const matchWinner = (match: Match | null): Team | null => {
@@ -114,13 +119,21 @@ export default async function StandingsPage({
         match.status?.toLowerCase() !== "finished" ||
         match.home_score === null ||
         match.away_score === null ||
-        match.home_score === match.away_score
+        (match.home_score === match.away_score &&
+          match.result_type !== "penalties_home" &&
+          match.result_type !== "penalties_away")
       ) return null;
 
       const winnerId =
-        match.home_score > match.away_score
-          ? match.home_team_id
-          : match.away_team_id;
+        match.home_score === match.away_score
+          ? match.result_type === "penalties_home"
+            ? match.home_team_id
+            : match.result_type === "penalties_away"
+              ? match.away_team_id
+              : null
+          : match.home_score > match.away_score
+            ? match.home_team_id
+            : match.away_team_id;
 
       return winnerId === null ? null : teamById.get(winnerId) || null;
     };
@@ -152,22 +165,27 @@ export default async function StandingsPage({
         match?.home_team_id == null
           ? null
           : teamById.get(match.home_team_id) || null
-      ) || findTeamByName(fallbackHome);
+      );
 
       const away = (
         match?.away_team_id == null
           ? null
           : teamById.get(match.away_team_id) || null
-      ) || findTeamByName(fallbackAway);
+      );
       const complete =
         match !== null &&
         match.status?.toLowerCase() === "finished" &&
         match.home_score !== null &&
         match.away_score !== null;
+      const tied = complete && match!.home_score === match!.away_score;
       const homeWon =
-        complete && match!.home_score! > match!.away_score!;
+        complete &&
+        (match!.home_score! > match!.away_score! ||
+          (tied && match!.result_type === "penalties_home"));
       const awayWon =
-        complete && match!.away_score! > match!.home_score!;
+        complete &&
+        (match!.away_score! > match!.home_score! ||
+          (tied && match!.result_type === "penalties_away"));
 
       const renderCupTeam = (
         team: Team | null,
@@ -254,31 +272,35 @@ export default async function StandingsPage({
             <div className="mb-8 rounded-2xl border border-sky-100 bg-white p-5">
               <h2 className="text-lg font-black text-slate-900">Tournament bracket</h2>
               <p className="mt-2 text-sm leading-6 text-slate-600">
-                Play-off winners advance to the semi-finals. The semi-final winners
-                meet in the final. This competition has no league table or points ranking.
+                {isSsaSuperCup2025
+                  ? "Quarter-finals lead to the semi-finals, followed by the final."
+                  : "Play-offs lead to the semi-finals, followed by the final."}
+                {" "}This competition has no league table or points ranking.
               </p>
             </div>
 
             <div className="grid gap-8 lg:grid-cols-3">
               <section>
-                <h2 className="mb-4 text-xl font-black text-slate-900">1. Play-offs</h2>
+                <h2 className="mb-4 text-xl font-black text-slate-900">
+                  {isSsaSuperCup2025 ? "1. Quarter-finals" : "1. Play-offs"}
+                </h2>
                 <div className="space-y-4">
-                  {renderCupMatch(playOff1, "Play-off 1", "Nongkseh SS CC", "Sawmer SCC")}
-                  {renderCupMatch(playOff2, "Play-off 2", "Langsning FC", "Meghalaya Police")}
+                  {renderCupMatch(playOff1, isSsaSuperCup2025 ? "Quarter-final 1" : "Play-off 1", "Home team", "Away team")}
+                  {renderCupMatch(playOff2, isSsaSuperCup2025 ? "Quarter-final 2" : "Play-off 2", "Home team", "Away team")}
                 </div>
               </section>
 
               <section>
                 <h2 className="mb-4 text-xl font-black text-slate-900">2. Semi-finals</h2>
                 <div className="space-y-4">
-                  {renderCupMatch(semi1, "Semi-final 1", "Mawlai SC", playOffWinner1?.name || "Winner of Play-off 1")}
-                  {renderCupMatch(semi2, "Semi-final 2", "Shillong Lajong FC", playOffWinner2?.name || "Winner of Play-off 2")}
+                  {renderCupMatch(semi1, "Semi-final 1", "Home team", "Away team")}
+                  {renderCupMatch(semi2, "Semi-final 2", "Home team", "Away team")}
                 </div>
               </section>
 
               <section>
                 <h2 className="mb-4 text-xl font-black text-slate-900">3. Final</h2>
-                {renderCupMatch(finalMatch, "Final", semiWinner1?.name || "Winner of Semi-final 1", semiWinner2?.name || "Winner of Semi-final 2")}
+                {renderCupMatch(finalMatch, "Final", "Home team", "Away team")}
 
                 {champion && (
                   <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
